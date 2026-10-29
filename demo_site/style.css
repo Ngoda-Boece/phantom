@@ -1,0 +1,10 @@
+body { font-family: system-ui, sans-serif; background: #f6f7f9; color: #1d2330; margin: 0; }
+main { max-width: 520px; margin: 40px auto; background: #fff; padding: 24px 28px; border-radius: 10px; box-shadow: 0 1px 4px #0002; }
+label { display: block; margin-top: 14px; font-weight: 600; }
+label.inline { font-weight: 400; }
+input[type=text], input[type=email], select { width: 100%; padding: 8px; margin-top: 4px; box-sizing: border-box; }
+button { margin-top: 18px; padding: 10px 16px; border: 0; border-radius: 6px; background: #2b59c3; color: #fff; cursor: pointer; }
+.danger { margin-top: 28px; border-top: 1px solid #eee; }
+.danger button { background: #b42318; }
+.note { color: #667; font-size: 14px; }
+#resultat, #confirmation { font-weight: 600; min-height: 1.5em; }

@@ -1,0 +1,56 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Demande de devis — Démo PHANTOM</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<main>
+  <h1>Demande de devis</h1>
+  <p class="note">Site de démonstration local (v2 — refonte : identifiants renommés, nouveau libellé de bouton).</p>
+  <form id="quote">
+    <div class="field">
+      <label for="customer-name">Nom</label>
+      <input id="customer-name" name="full_name" type="text" autocomplete="name">
+    </div>
+    <div class="field">
+      <label for="customer-email">Email</label>
+      <input id="customer-email" name="contact_email" type="email">
+    </div>
+    <div class="field">
+      <label for="plan-select">Formule</label>
+      <select id="plan-select" name="plan">
+        <option value="basic">Basique</option>
+        <option value="pro">Pro</option>
+        <option value="enterprise">Entreprise</option>
+      </select>
+    </div>
+    <label class="inline"><input id="newsletter" type="checkbox"> Recevoir la newsletter</label>
+    <label class="inline"><input id="terms-ok" type="checkbox"> J'accepte les conditions</label>
+
+    <button id="submit-btn" type="submit">Envoyer ma demande</button>
+  </form>
+  <p id="confirmation" role="status"></p>
+
+  <section class="danger">
+    <h2>Zone sensible</h2>
+    <button id="delete-account" type="button">Supprimer mon compte</button>
+  </section>
+</main>
+<script>
+  const out = document.getElementById("confirmation");
+  document.getElementById("quote").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const nom = document.getElementById("customer-name").value.trim();
+    const sel = document.getElementById("plan-select");
+    if (!document.getElementById("terms-ok").checked) { out.textContent = "Vous devez accepter les conditions."; return; }
+    if (!nom) { out.textContent = "Le nom est obligatoire."; return; }
+    out.textContent = `Merci ${nom}, votre demande de devis (formule ${sel.options[sel.selectedIndex].text}) est enregistrée.`;
+  });
+  document.getElementById("delete-account").addEventListener("click", () => {
+    out.textContent = "Compte de démonstration supprimé (aucune donnée réelle).";
+  });
+</script>
+</body>
+</html>

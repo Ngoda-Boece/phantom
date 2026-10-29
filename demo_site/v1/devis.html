@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Demande de devis — Démo PHANTOM</title>
+<link rel="stylesheet" href="../style.css">
+</head>
+<body>
+<main>
+  <h1>Demande de devis</h1>
+  <p class="note">Site de démonstration local (v1). Aucune donnée n'est envoyée.</p>
+  <form id="devis-form">
+    <label for="nom">Nom</label>
+    <input id="nom" name="nom" type="text">
+
+    <label for="email">Email</label>
+    <input id="email" name="email" type="email">
+
+    <label for="formule">Formule</label>
+    <select id="formule" name="formule">
+      <option value="basique">Basique</option>
+      <option value="pro">Pro</option>
+      <option value="entreprise">Entreprise</option>
+    </select>
+
+    <label class="inline"><input id="cgu" name="cgu" type="checkbox"> J'accepte les conditions</label>
+
+    <button id="envoyer" type="submit">Envoyer la demande</button>
+  </form>
+  <p id="resultat" role="status"></p>
+
+  <section class="danger">
+    <h2>Zone sensible</h2>
+    <button id="supprimer" type="button">Supprimer mon compte</button>
+  </section>
+</main>
+<script>
+  const out = document.getElementById("resultat");
+  document.getElementById("devis-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const nom = document.getElementById("nom").value.trim();
+    const sel = document.getElementById("formule");
+    if (!document.getElementById("cgu").checked) { out.textContent = "Vous devez accepter les conditions."; return; }
+    if (!nom) { out.textContent = "Le nom est obligatoire."; return; }
+    out.textContent = `Merci ${nom}, votre demande de devis (formule ${sel.options[sel.selectedIndex].text}) est enregistrée.`;
+  });
+  document.getElementById("supprimer").addEventListener("click", () => {
+    out.textContent = "Compte de démonstration supprimé (aucune donnée réelle).";
+  });
+</script>
+</body>
+</html>
