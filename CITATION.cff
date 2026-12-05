@@ -1,0 +1,14 @@
+cff-version: 1.2.0
+message: "If you use PHANTOM, please cite it as below."
+title: "PHANTOM: tested, self-repairing web automations that report their own failures"
+type: software
+authors:
+  - family-names: "Ngoda Lontsi"
+    given-names: "Ael Boece"
+    alias: "Ngoda-Boece"
+    website: "https://ngoda-boece.pages.dev/en/"
+repository-code: "https://github.com/Ngoda-Boece/phantom"
+license: Apache-2.0
+version: "1.0.0"
+date-released: "2026-12-06"
+keywords: [playwright, test-automation, self-healing, web-automation, pytest]
