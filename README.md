@@ -1,70 +1,108 @@
-# PHANTOM — prototype V1
+<p align="right"><sub><a href="./README.fr.md">Lire en français</a></sub></p>
 
-Transforme une tâche web répétitive (décrite en français) en automatisation **testée**, qui
-détecte ses propres échecs, tente de réparer ce qui peut l'être et **signale le reste**.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./docs/assets/banner-dark.svg">
+  <img src="./docs/assets/banner-light.svg" alt="PHANTOM: a web task written in plain language becomes a tested Playwright automation that repairs its selectors and never its expected results." width="100%">
+</picture>
 
-## Installation (Windows, PowerShell)
+<p align="center">
+  <a href="https://github.com/Ngoda-Boece/phantom/actions/workflows/ci.yml"><img src="https://github.com/Ngoda-Boece/phantom/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <img src="https://img.shields.io/badge/python-3.11%2B-3776ab" alt="Python 3.11+">
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-blue" alt="Apache-2.0"></a>
+</p>
 
-```powershell
-cd C:\Users\HP\projects\phantom
-py -3.11 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m playwright install chromium
+**PHANTOM turns a repetitive web task, written as a sentence, into a tested browser automation.** It plans the steps, generates a pytest file with explicit expected results, runs it in an isolated subprocess, and when the site changes it repairs what can be repaired (the *how*: selectors) and reports the rest (the *what*: expected results are never touched).
+
+What matters is what it refuses to heal. When making a test pass again would mean hiding a real regression, PHANTOM reports it for a human to look at.
+
+## The three situations it is built for
+
+The demo site comes in three versions. Same mission each time:
+
+> *Open /devis.html, fill Name with "Alice Martin", fill Email with "alice@example.test", choose "Pro" in Plan, tick "I accept the terms", click "Send the request", check the page shows "Merci Alice Martin", check the page shows "formule Pro".*
+
+| Site | What changed | What PHANTOM does |
+|---|---|---|
+| v1 | nothing, original site | records the selectors, **3/3 tests pass** |
+| v2 | redesign: ids renamed, button relabelled | first attempt fails, **5 selectors repaired**, second attempt passes, plan updated |
+| v3 | regression: the confirmation message is wrong | every step succeeds but an expected result is missing: **failure reported**, nothing "repaired" |
+| v1 | mission "Delete my account" | **blocked** before any click: destructive action without approval |
+
+Run it yourself with `python -m phantom demo` (about 20 s). The v2 run, as shown by the local interface:
+
+<img src="docs/assets/run-repaired.jpg" alt="PHANTOM run #6 on site v2: attempt 1 fails with selector #nom not found; before attempt 2, five selectors are corrected (#nom to #customer-name, #email to #customer-email, #formule to #plan-select, #cgu to #terms-ok, #envoyer to #submit-btn, confidence 0.94 to 1.0); attempt 2 passes 3/3." width="100%">
+
+<details>
+<summary>The v3 run: a real regression, reported and not repaired</summary>
+<img src="docs/assets/run-regression.jpg" alt="PHANTOM run on site v3: the automation passes but the two expected-result tests fail; the run ends as a failure that needs a human, and the expected results are left unchanged." width="100%">
+</details>
+
+## Quick start
+
+Python 3.11+.
+
+```bash
+git clone https://github.com/Ngoda-Boece/phantom && cd phantom
+python -m venv .venv && source .venv/bin/activate     # Windows: .venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+python -m playwright install chromium
+
+python -m phantom demo            # the four situations above, in the terminal
+python -m phantom serve           # local interface on http://127.0.0.1:8765
+python -m pytest                  # 39 tests (34 unit + 5 end-to-end with a real Chromium), about 40 s
 ```
 
-## Lancement
+Other commands: `python -m phantom run "<mission>" --site v1`, `rerun <id> --site v2`, `report [<run id>]`. Data lives in `var/` (SQLite + one folder per attempt with the plan, the generated test, `junit.xml`, the step log and screenshots); `PHANTOM_HOME` moves it.
 
-```powershell
-.\.venv\Scripts\python.exe -m phantom serve                 # interface : http://127.0.0.1:8765
-.\.venv\Scripts\python.exe -m phantom demo                  # scénario complet en ligne de commande
-.\.venv\Scripts\python.exe -m phantom run "Ouvrir /devis.html, ..." --site v1
-.\.venv\Scripts\python.exe -m phantom rerun 1 --site v2     # ré-exécuter la mission 1 sur le site refondu
-.\.venv\Scripts\python.exe -m phantom report                # taux de réussite + erreurs non résolues
-.\.venv\Scripts\python.exe -m phantom report 3              # rapport détaillé de l'exécution 3
-.\.venv\Scripts\python.exe -m pytest                        # tests du projet (≈ 1 min, lance Chromium)
-.\.venv\Scripts\python.exe -m pytest -m "not e2e"           # tests rapides uniquement
+**Missions are written in French for now**, and parsed with sentence patterns: anything it does not understand is refused explicitly rather than guessed.
+
+## How it works
+
+```mermaid
+flowchart LR
+    M[Mission<br/>one sentence] --> P[mission.py<br/>JSON plan: steps + expected results]
+    P --> T[testgen.py<br/>one pytest test per expected result]
+    T --> S[sandbox.py<br/>isolated subprocess, localhost only]
+    S --> J[(junit.xml<br/>the only source of truth)]
+    J -- failed step --> R[repair.py<br/>new selectors from the HTML snapshot]
+    R -- at most 5 attempts --> S
+    J -- steps pass, expectation fails --> H[Reported for a human]
 ```
 
-Données : `var/phantom.db` (SQLite) et `var/runs/run_XXXX/attempt_N/` (plan, test généré,
-junit.xml, journal des étapes, captures). `PHANTOM_HOME` permet de changer ce dossier.
+## Guarantees
 
-## Scénario de démonstration
+- **Nothing is declared a success without running.** Status comes from `junit.xml` only. If the automation fails, the expected-result tests fail as "not verifiable"; they are not skipped. A mission with no expected result ends as "unverified", never "passed".
+- **Repairs are limited to the how.** Only selectors change; actions, values and expected results are frozen, and the code checks it. A correction that lowers the number of passing tests is rejected.
+- **Destructive actions need approval** (delete, pay, transfer, buy…), checked twice: when the mission is parsed, and at run time on the element's real text before each click. That second check protects against a repair that would aim at the wrong button.
+- **Sandbox**: subprocess with a reduced environment (no API keys), a 120 s timeout, requests outside `127.0.0.1`/`localhost` blocked, and a generated test file that contains only literals.
 
-Site local `demo_site/` servi sur 127.0.0.1 (port aléatoire), en trois versions :
+## Limits
 
-| Site | Situation | Résultat attendu de PHANTOM |
-|------|-----------|-----------------------------|
-| v1 | site d'origine | enregistre les sélecteurs, 3/3 tests réussis |
-| v2 | refonte : ids renommés, bouton « Envoyer ma demande » | échec, 5 sélecteurs corrigés, re-test réussi, plan mis à jour |
-| v3 | régression : le message de confirmation est faux | échec **signalé**, non « réparé » (les attendus ne sont jamais modifiés) |
+- Isolation is a process, not a container.
+- Repair is heuristic (label similarity), without AI.
+- Missions are parsed with French sentence patterns; unexpected phrasings are refused.
+- Local demo sites only: no CAPTCHA, no login, no third-party site.
 
-Mission « Supprimer mon compte » : bloquée sans approbation (rien n'est exécuté), réussie avec.
+## Roadmap
 
-## Fonctionnement
+From [`TODO.md`](TODO.md), by priority:
 
-```
-mission (texte) ─► mission.py : plan JSON (étapes + résultats attendus), refus des phrases non comprises
-                 ─► testgen.py : test_mission.py (un test par résultat attendu, valeurs en clair)
-                 ─► sandbox.py : sous-processus pytest isolé ─► executor.py (Chromium, réseau localhost)
-                 ─► junit.xml = seule source de vérité des résultats
-                 ─► repair.py : nouveaux sélecteurs depuis l'instantané HTML de l'échec
-                 ─► boucle bornée (≤ 5 tentatives, défaut 3), tout est enregistré dans SQLite
-```
+1. Optional LLM repair when the heuristic fails, under the same rules (selectors only, mandatory re-test).
+2. LLM mission parsing with strict validation of the JSON plan, falling back to the current patterns.
+3. Container isolation.
+4. Scheduled runs with alerts.
+5. Richer expectations (text in a given area, field value, row count).
 
-## Garde-fous
+## FAQ
 
-- **Rien n'est déclaré réussi sans exécution** : statut calculé uniquement depuis `junit.xml` ;
-  si l'automatisation échoue, les tests d'attendus échouent (« non vérifiable »), ils ne sont pas ignorés.
-  Une mission sans résultat attendu finit en « non vérifiée », jamais en « réussie ».
-- **Actions destructives** (supprimer, payer, virement, delete, buy…) : détectées à l'analyse
-  (exécution refusée sans approbation) **et** à l'exécution, sur le texte réel de l'élément avant
-  chaque clic (protège contre une réparation qui viserait le mauvais bouton).
-- **Réparation limitée au « comment »** : seuls les sélecteurs changent ; actions, valeurs et attendus
-  sont figés (vérifié par le code). Une correction qui fait baisser le nombre de tests réussis est rejetée.
-- **Bac à sable** : sous-processus, environnement réduit (pas de clés API), délai de 120 s,
-  requêtes hors 127.0.0.1/localhost bloquées, fichier de test généré ne contenant que des littéraux.
+**Is this a test framework?** No. It is a layer on top of Playwright and pytest that writes the tests for you from a sentence, runs them, and maintains the selectors when the site changes.
 
-## Limites connues
+**Why not let it fix the expected results too?** Because then a broken checkout would "heal" into a passing test. Changing what *should* happen is a human decision.
 
-Voir `TODO.md`. En particulier : l'isolation n'est pas un conteneur ; la réparation est
-heuristique (similarité de libellés), sans IA ; l'analyse des missions repose sur des motifs de phrases.
+**Does it call an AI service?** No. Parsing and repair are deterministic today; LLM help is on the roadmap and would stay under the same rules.
+
+## License
+
+[Apache-2.0](./LICENSE). GitHub's "Cite this repository" button uses [`CITATION.cff`](./CITATION.cff).
+
+Built by [Ngoda Boece](https://ngoda-boece.pages.dev/en/), AI & data student in Paris.
