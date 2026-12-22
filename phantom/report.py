@@ -50,6 +50,7 @@ def stats_text() -> str:
     s = db.stats()
     rate = "n/a" if s["success_rate"] is None else f"{s['success_rate']:.0%}"
     lines = [f"Exécutions : {s['total_runs']} — taux de réussite : {rate} — détail : {s['by_status']}",
+             f"Exécutions sans fin enregistrée (en cours ou interrompues, hors du taux) : {s['unfinished']}",
              f"Erreurs non résolues (dernière exécution de chaque mission) : {len(s['unresolved'])}"]
     lines += [f"   - mission #{e['mission_id']} ({e['site_version']}) [{e['kind']}] {e['message'].splitlines()[0][:160]}"
               for e in s["unresolved"]]

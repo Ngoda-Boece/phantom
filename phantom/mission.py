@@ -86,6 +86,10 @@ def parse_mission(text: str) -> dict:
             problems.append(f"Phrase non comprise : « {prot.restore(clause)} »")
             continue
         g = {k: prot.restore(v) for k, v in m.groupdict().items()}
+        if kind.startswith("expect_") and not g["value"]:
+            # Un attendu vide est vrai sur n'importe quelle page : la mission serait « réussie » sans rien vérifier.
+            problems.append(f"Résultat attendu vide : « {prot.restore(clause)} »")
+            continue
         if kind == "goto":
             steps.append({"action": "goto", "url": g["url"]})
         elif kind.startswith("expect_"):

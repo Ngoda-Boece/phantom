@@ -34,7 +34,16 @@ def run_mission(mission_id: int, site_version: str = "v1", approved: bool = Fals
     max_attempts = max(1, min(int(max_attempts), MAX_ATTEMPTS_LIMIT))
     plan = copy.deepcopy(mission["plan"])
     run_id = db.create_run(mission_id, site_version, approved, max_attempts)
+    try:
+        return _run(mission, plan, run_id, mission_id, site_version, approved, max_attempts)
+    except BaseException as exc:  # Ctrl+C compris : une exécution « en cours » sort des statistiques sans alerte
+        db.add_error(run_id, None, "internal", f"{type(exc).__name__}: {exc}")
+        db.finish_run(run_id, "error", "Exécution interrompue par une erreur interne : aucun résultat n'est déclaré réussi.")
+        raise
 
+
+def _run(mission: dict, plan: dict, run_id: int, mission_id: int, site_version: str, approved: bool,
+         max_attempts: int) -> int:
     if site_version not in demo_server.SITE_VERSIONS:
         db.add_error(run_id, None, "config", f"Version de site inconnue : {site_version}")
         db.finish_run(run_id, "error", "Version de site inconnue.")

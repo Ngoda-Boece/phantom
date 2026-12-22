@@ -188,6 +188,7 @@ def stats() -> dict:
     with connect() as c:
         rows = c.execute("SELECT status, COUNT(*) n FROM runs WHERE status != 'running' GROUP BY status").fetchall()
         by_status = {r["status"]: r["n"] for r in rows}
+        unfinished = c.execute("SELECT COUNT(*) FROM runs WHERE status = 'running'").fetchone()[0]
         unresolved = [dict(r) for r in c.execute("""
             SELECT e.*, r.mission_id, r.site_version FROM errors e JOIN runs r ON r.id = e.run_id
             WHERE e.resolved = 0
@@ -197,6 +198,7 @@ def stats() -> dict:
     total = sum(by_status.values())
     return {
         "total_runs": total,
+        "unfinished": unfinished,  # en cours, ou interrompues brutalement : hors du taux de réussite
         "by_status": by_status,
         "success_rate": (by_status.get("success", 0) / total) if total else None,
         "unresolved": unresolved,

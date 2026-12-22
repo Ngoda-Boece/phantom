@@ -8,7 +8,7 @@ détecte ses propres échecs, tente de réparer ce qui peut l'être et **signale
 ```powershell
 cd C:\Users\HP\projects\phantom
 py -3.11 -m venv .venv
-.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements.lock.txt   # versions exactes
 .\.venv\Scripts\python.exe -m playwright install chromium
 ```
 
@@ -63,6 +63,15 @@ mission (texte) ─► mission.py : plan JSON (étapes + résultats attendus), r
   sont figés (vérifié par le code). Une correction qui fait baisser le nombre de tests réussis est rejetée.
 - **Bac à sable** : sous-processus, environnement réduit (pas de clés API), délai de 120 s,
   requêtes hors 127.0.0.1/localhost bloquées, fichier de test généré ne contenant que des littéraux.
+
+## Dépannage
+
+| Symptôme | Que faire |
+|------|-----------|
+| `Executable doesn't exist` | `.\.venv\Scripts\python.exe -m playwright install chromium` |
+| Statut ERREUR, « délai dépassé » | Voir `var/runs/run_XXXX/attempt_N/pytest_output.txt` ; pytest et Chromium sont arrêtés ensemble après 120 s |
+| « sans fin enregistrée » dans les statistiques | Exécution en cours ou PC éteint pendant une exécution : la relancer avec `rerun` |
+| « Requête refusée » (403) | Ouvrir l'interface par `http://127.0.0.1:8765`, pas depuis un autre site ou nom d'hôte |
 
 ## Limites connues
 

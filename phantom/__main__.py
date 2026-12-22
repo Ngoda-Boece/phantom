@@ -2,7 +2,7 @@
 import argparse
 import sys
 
-from . import DEMO_DESTRUCTIVE_MISSION, DEMO_MISSION, orchestrator, report
+from . import DEMO_DESTRUCTIVE_MISSION, DEMO_MISSION, db, orchestrator, report
 from .mission import MissionParseError
 
 
@@ -28,6 +28,9 @@ def main(argv=None):
 
     sub.add_parser("demo", help="scénario complet : enregistrement, refonte, régression, action bloquée")
     args = p.parse_args(argv)
+    if args.cmd == "rerun" and not db.get_mission(args.mission_id):
+        print(f"Mission {args.mission_id} inconnue.", file=sys.stderr)
+        return 2
 
     if args.cmd == "serve":
         from .web import serve

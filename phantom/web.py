@@ -82,7 +82,7 @@ def home_page(error: str = "", text: str = DEMO_MISSION) -> bytes:
     err = f'<p class="err"><b>Mission refusée :</b></p><ul class="err">{error}</ul>' if error else ""
     return page("Tableau de bord", f"""
 <div class="card kpis">
-  <div class="kpi"><b>{rate}</b><span>taux de réussite ({s['total_runs']} exécutions)</span></div>
+  <div class="kpi"><b>{rate}</b><span>taux de réussite ({s['total_runs']} exécutions{f", {s['unfinished']} sans fin enregistrée" if s['unfinished'] else ""})</span></div>
   <div class="kpi"><b>{s['by_status'].get('success', 0)}</b><span>réussies</span></div>
   <div class="kpi"><b>{s['by_status'].get('failed', 0) + s['by_status'].get('error', 0)}</b><span>échouées</span></div>
   <div class="kpi"><b>{s['by_status'].get('blocked', 0)}</b><span>bloquées (approbation)</span></div>
@@ -192,7 +192,16 @@ class Handler(BaseHTTPRequestHandler):
     def _not_found(self):
         self._send(page("Introuvable", "<div class='card'>Page introuvable.</div>"), 404)
 
+    def _local_request(self) -> bool:
+        """Refuse les requêtes venues d'un autre site ouvert dans le navigateur (CSRF, DNS rebinding) :
+        elles pourraient lancer une mission en cochant elles-mêmes l'approbation."""
+        host = self.headers.get("Host", "")
+        origin = self.headers.get("Origin")
+        return urlparse(f"//{host}").hostname in ("127.0.0.1", "localhost") and origin in (None, f"http://{host}")
+
     def do_GET(self):
+        if not self._local_request():
+            return self._send(page("Refusé", "<div class='card'>Requête refusée.</div>"), 403)
         path = urlparse(self.path).path
         if path == "/":
             return self._send(home_page())
@@ -213,10 +222,13 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         path = urlparse(self.path).path
         length = int(self.headers.get("Content-Length") or 0)
-        form = {k: v[0] for k, v in parse_qs(self.rfile.read(length).decode("utf-8")).items()}
+        raw = self.rfile.read(length)
+        if not self._local_request():
+            return self._send(page("Refusé", "<div class='card'>Requête refusée.</div>"), 403)
+        form = {k: v[0] for k, v in parse_qs(raw.decode("utf-8", errors="replace")).items()}
         site = form.get("site", "v1")
         approve = form.get("approve") == "1"
-        attempts = int(form.get("max_attempts") or 3)
+        attempts = int(form["max_attempts"]) if form.get("max_attempts", "").isdecimal() else 3
         if path == "/missions":
             try:
                 mid = orchestrator.create_mission(form.get("mission", ""))
